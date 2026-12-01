@@ -7,9 +7,13 @@ export class OrionRequestError extends Error {
   }
 }
 
+function readEnv(name: "ORION_API_BASE_URL" | "ORION_API_TOKEN") {
+  return process.env[name] ?? "";
+}
+
 export function orionConfig() {
-  const baseUrl = process.env.ORION_API_BASE_URL?.replace(/\/$/, "") ?? "";
-  const token = process.env.ORION_API_TOKEN ?? "";
+  const baseUrl = readEnv("ORION_API_BASE_URL").replace(/\/$/, "");
+  const token = readEnv("ORION_API_TOKEN");
   if (!baseUrl || !token) return null;
   return { baseUrl, token };
 }
