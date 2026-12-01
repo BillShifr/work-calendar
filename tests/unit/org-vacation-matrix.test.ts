@@ -223,10 +223,12 @@ describe("vacation schedule navigation", () => {
     ]);
     expect(cabinet?.children?.map((child) => child.href)).toEqual([
       "/hr/periods",
+      "/hr/access",
       "/hr/reporting",
     ]);
     expect(isNavActive("/hr/periods", cabinet!.children![0])).toBe(true);
-    expect(isNavActive("/hr/reporting", cabinet!.children![1])).toBe(true);
+    expect(isNavActive("/hr/access", cabinet!.children![1])).toBe(true);
+    expect(isNavActive("/hr/reporting", cabinet!.children![2])).toBe(true);
     expect(isNavSectionActive("/hr/periods", cabinet!)).toBe(true);
     expect(isNavSectionActive("/hr/reporting", cabinet!)).toBe(true);
     expect(isNavSectionActive("/hr/periods", vacations!)).toBe(false);

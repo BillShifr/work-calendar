@@ -32,6 +32,18 @@
   border: 1px solid var(--border-strong);
   background: var(--surface);
 }
+.documentLane {
+  display: grid;
+  gap: 12px;
+}
+.laneTitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .sectionHead {
   display: flex;
   align-items: start;
@@ -39,6 +51,42 @@
   gap: 16px;
   padding: 16px 20px 14px;
   border-bottom: 1px solid var(--border);
+}
+.headFacts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.headFacts .figure {
+  justify-self: auto;
+}
+.figure {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  justify-self: end;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.figure[data-level="empty"] {
+  background: var(--conflict-soft);
+  color: var(--conflict);
+}
+.figure[data-level="partial"] {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.figure[data-level="full"] {
+  background: var(--surface-muted);
+  color: var(--text-muted);
 }
 .sectionHead h2 {
   margin: 0;
@@ -164,32 +212,48 @@
 }
 .months {
   display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-muted);
 }
 .month {
   display: grid;
-  gap: 12px;
-  padding: 16px 0 18px;
-  border-bottom: 1px solid var(--border);
+  gap: 8px;
+  padding-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  background: var(--surface);
 }
-.month:last-child {
-  border-bottom: 0;
+.month[data-state="empty"] {
+  border-color: color-mix(in srgb, var(--conflict) 45%, var(--border));
+}
+.month[data-state="partial"] {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
 }
 .monthHead {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 20px;
-}
-.monthHead > div {
   display: grid;
-  gap: 4px;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  background: var(--surface-muted);
+}
+.month[data-state="empty"] .monthHead {
+  background: var(--conflict-soft);
+}
+.month[data-state="partial"] .monthHead {
+  background: var(--primary-soft);
+}
+.month[data-state="ready"] .monthHead {
+  background: var(--approved-soft);
 }
 .monthHead strong {
-  font-size: 18px;
+  font-size: var(--text-base);
+  font-weight: 750;
 }
-.monthHead span {
-  color: var(--text-muted);
+.monthHead .pending,
+.monthHead .approved {
+  justify-self: end;
 }
 .approved,
 .pending {
@@ -294,6 +358,14 @@
   color: var(--text-muted);
 }
 @media (max-width: 800px) {
+  .monthHead {
+    grid-template-columns: 1fr auto;
+  }
+  .monthHead .pending,
+  .monthHead .approved {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
   .vacationMain,
   .reportRow {
     padding-left: 12px;

@@ -556,117 +556,164 @@ export function DepartmentApprovalDashboard({
 
       {group === "department" ? (
         <>
-          {vacationBoards.map((department) => (
-            <section
-              className={styles.department}
-              key={`vacation-${department.id}`}
-            >
-              <div className={styles.sectionHead}>
-                <div>
-                  {audience === "hr" ? null : (
-                    <p className={styles.eyebrow}>
-                      Отпуска · {department.year}
-                    </p>
-                  )}
-                  <h2>{department.name}</h2>
-                </div>
-                <span className={styles.pending}>
-                  {department.awaitingManager} на проверке · {department.sent}/
-                  {department.total} отправлено
-                </span>
-              </div>
-              <div className={styles.rows}>
-                {department.rows.map((row) => (
-                  <VacationRow
-                    key={row.userId}
-                    row={row}
-                    expanded={openRow === `${department.id}:${row.userId}`}
-                    onToggle={() =>
-                      setOpenRow((current) =>
-                        current === `${department.id}:${row.userId}`
-                          ? null
-                          : `${department.id}:${row.userId}`,
-                      )
-                    }
-                    saving={saving}
-                    audience={audience}
-                    onTransition={transitionVacation}
-                  />
-                ))}
-              </div>
+          {vacationBoards.length > 0 ? (
+            <section className={styles.documentLane}>
+              {audience === "manager" ? (
+                <p className={styles.laneTitle}>
+                  Отпуска · {vacationBoards[0]?.year}
+                </p>
+              ) : null}
+              {vacationBoards.map((department) => (
+                <section
+                  className={styles.department}
+                  key={`vacation-${department.id}`}
+                >
+                  <div className={styles.sectionHead}>
+                    <div>
+                      <h2>{department.name}</h2>
+                    </div>
+                    <span className={styles.headFacts}>
+                      <span
+                        className={styles.figure}
+                        data-level={
+                          department.awaitingManager > 0 ? "partial" : "full"
+                        }
+                      >
+                        {department.awaitingManager} на проверке
+                      </span>
+                      <span
+                        className={styles.figure}
+                        data-level={
+                          department.total > 0 && department.sent === 0
+                            ? "empty"
+                            : department.sent < department.total
+                              ? "partial"
+                              : "full"
+                        }
+                      >
+                        {department.sent}/{department.total} отправлено
+                      </span>
+                    </span>
+                  </div>
+                  <div className={styles.rows}>
+                    {department.rows.map((row) => (
+                      <VacationRow
+                        key={row.userId}
+                        row={row}
+                        expanded={openRow === `${department.id}:${row.userId}`}
+                        onToggle={() =>
+                          setOpenRow((current) =>
+                            current === `${department.id}:${row.userId}`
+                              ? null
+                              : `${department.id}:${row.userId}`,
+                          )
+                        }
+                        saving={saving}
+                        audience={audience}
+                        onTransition={transitionVacation}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))}
             </section>
-          ))}
+          ) : null}
 
-          {overtimeDepartments.map((department) => (
-            <section className={styles.department} key={department.id}>
-              <div className={styles.sectionHead}>
-                <div>
-                  {audience === "hr" ? null : (
-                    <p className={styles.eyebrow}>Внеурочное время</p>
-                  )}
-                  <h2>{department.name}</h2>
-                </div>
-              </div>
-              <div className={styles.months}>
-                {department.months.map((month) => {
-                  const complete =
-                    month.expectedReports > 0 &&
-                    month.readyReports === month.expectedReports;
-                  return (
-                    <article className={styles.month} key={month.month}>
-                      <div className={styles.monthHead}>
-                        <div>
-                          <strong>{monthNames[month.month - 1]}</strong>
-                          <span>
-                            {month.readyReports} из {month.expectedReports}{" "}
-                            отчётов
-                          </span>
-                        </div>
-                        <span
-                          className={
+          {overtimeDepartments.length > 0 ? (
+            <section className={styles.documentLane}>
+              {audience === "manager" ? (
+                <p className={styles.laneTitle}>Внеурочное время · {year}</p>
+              ) : null}
+              {overtimeDepartments.map((department) => (
+                <section className={styles.department} key={department.id}>
+                  <div className={styles.sectionHead}>
+                    <div>
+                      <h2>{department.name}</h2>
+                    </div>
+                  </div>
+                  <div className={styles.months}>
+                    {department.months.map((month) => {
+                      const complete =
+                        month.expectedReports > 0 &&
+                        month.readyReports === month.expectedReports;
+                      return (
+                        <article
+                          className={styles.month}
+                          data-state={
                             month.status === "approved"
-                              ? styles.approved
-                              : styles.pending
+                              ? "approved"
+                              : complete
+                                ? "ready"
+                                : month.readyReports === 0
+                                  ? "empty"
+                                  : "partial"
                           }
+                          key={month.month}
                         >
-                          {month.status === "approved"
-                            ? "Согласовано"
-                            : complete
-                              ? "Готово к согласованию"
-                              : "Сбор данных"}
-                        </span>
-                      </div>
-                      <div className={styles.rows}>
-                        {month.reports.map((report) => (
-                          <ReportRow
-                            key={report.id}
-                            report={report}
-                            href={overtimeHref(report.id, audience)}
-                            canDelete={canDelete}
-                            saving={saving === report.id}
-                            onDelete={() => removeReport(report.id)}
-                          />
-                        ))}
-                      </div>
-                      {month.status !== "approved" ? (
-                        <ActionButton
-                          variant="primary"
-                          icon={Check}
-                          disabled={
-                            !complete ||
-                            saving === `${department.id}:${month.month}`
-                          }
-                          onClick={() => approve(department.id, month.month)}
-                        >
-                          Согласовано
-                        </ActionButton>
-                      ) : null}
-                    </article>
-                  );
-                })}
-              </div>
+                          <div className={styles.monthHead}>
+                            <strong>{monthNames[month.month - 1]}</strong>
+                            <span
+                              className={styles.figure}
+                              data-level={
+                                month.status === "approved" || complete
+                                  ? "full"
+                                  : month.readyReports === 0
+                                    ? "empty"
+                                    : "partial"
+                              }
+                            >
+                              {month.readyReports} из {month.expectedReports}{" "}
+                              отчётов
+                            </span>
+                            <span
+                              className={
+                                month.status === "approved"
+                                  ? styles.approved
+                                  : styles.pending
+                              }
+                            >
+                              {month.status === "approved"
+                                ? "Согласовано"
+                                : complete
+                                  ? "Готово к согласованию"
+                                  : "Сбор данных"}
+                            </span>
+                          </div>
+                          <div className={styles.rows}>
+                            {month.reports.map((report) => (
+                              <ReportRow
+                                key={report.id}
+                                report={report}
+                                href={overtimeHref(report.id, audience)}
+                                canDelete={canDelete}
+                                saving={saving === report.id}
+                                onDelete={() => removeReport(report.id)}
+                              />
+                            ))}
+                          </div>
+                          {month.status !== "approved" ? (
+                            <ActionButton
+                              variant="primary"
+                              icon={Check}
+                              disabled={
+                                !complete ||
+                                saving === `${department.id}:${month.month}`
+                              }
+                              onClick={() =>
+                                approve(department.id, month.month)
+                              }
+                            >
+                              Согласовано
+                            </ActionButton>
+                          ) : null}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
             </section>
-          ))}
+          ) : null}
         </>
       ) : null}
     </div>
@@ -706,7 +753,16 @@ function VacationRow({
           <span>{row.fullName}</span>
           {subtitle ? <small>{subtitle}</small> : null}
         </span>
-        <span className={styles.lineMeta}>
+        <span
+          className={styles.figure}
+          data-level={
+            row.allowanceDays > 0 && row.usedDays >= row.allowanceDays
+              ? "full"
+              : row.usedDays === 0
+                ? "empty"
+                : "partial"
+          }
+        >
           {row.usedDays}/{row.allowanceDays || "—"} дн. · {row.periodCount} пер.
         </span>
         <strong

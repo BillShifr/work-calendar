@@ -89,6 +89,12 @@ function hrGroups(canApprove: boolean): NavGroup[] {
             pathname === "/hr/periods" || pathname.startsWith("/hr/periods/"),
         },
         {
+          href: "/hr/access",
+          label: "Проходы",
+          match: (pathname) =>
+            pathname === "/hr/access" || pathname.startsWith("/hr/access/"),
+        },
+        {
           href: "/hr/reporting",
           label: "Свод",
           match: (pathname) =>
