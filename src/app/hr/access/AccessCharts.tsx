@@ -39,16 +39,16 @@ function clockLabel(minutes: number) {
 }
 
 function useCharts(
-  draw: (echarts: typeof import("echarts")) => Chart[],
+  nodes: { current: HTMLDivElement[] },
+  draw: (echarts: typeof import("echarts"), slots: HTMLDivElement[]) => Chart[],
   deps: unknown[],
 ) {
-  const nodes = useRef<HTMLDivElement[]>([]);
   useEffect(() => {
     let disposed = false;
     const charts: Chart[] = [];
     void import("echarts").then((echarts) => {
       if (disposed) return;
-      charts.push(...draw(echarts));
+      charts.push(...draw(echarts, nodes.current));
     });
     const resize = () => charts.forEach((chart) => chart.resize());
     window.addEventListener("resize", resize);
@@ -60,7 +60,6 @@ function useCharts(
     // The draw callback closes over the latest series. Recreate when those series change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  return nodes;
 }
 
 function textStyle() {
@@ -87,8 +86,10 @@ export function AccessDayCharts({ data }: { data: AccessDayCharts }) {
   const arrivals = data.arrivals.some((row) => row.count > 0)
     ? data.arrivals
     : [];
-  const refs = useCharts(
-    (echarts) => {
+  const refs = useRef<HTMLDivElement[]>([]);
+  useCharts(
+    refs,
+    (echarts, slots) => {
       const charts: Chart[] = [];
       const base = {
         textStyle: textStyle(),
@@ -101,7 +102,7 @@ export function AccessDayCharts({ data }: { data: AccessDayCharts }) {
         charts.push(chart);
         return chart;
       };
-      mount(refs.current[0], {
+      mount(slots[0], {
         tooltip: { trigger: "item" },
         series: [
           {
@@ -112,7 +113,7 @@ export function AccessDayCharts({ data }: { data: AccessDayCharts }) {
           },
         ],
       });
-      const coverageChart = mount(refs.current[1], {
+      const coverageChart = mount(slots[1], {
         tooltip: { trigger: "axis" },
         grid: { left: 48, right: 16, top: 16, bottom: 72 },
         xAxis: {
@@ -141,7 +142,7 @@ export function AccessDayCharts({ data }: { data: AccessDayCharts }) {
         const href = (params.data as { href?: string } | undefined)?.href;
         if (href) window.location.assign(href);
       });
-      mount(refs.current[2], {
+      mount(slots[2], {
         tooltip: {
           trigger: "axis",
           valueFormatter: (value: unknown) =>
@@ -180,7 +181,7 @@ export function AccessDayCharts({ data }: { data: AccessDayCharts }) {
           },
         ],
       });
-      mount(refs.current[3], {
+      mount(slots[3], {
         tooltip: { trigger: "axis" },
         legend: { top: 0 },
         grid: { left: 48, right: 16, top: 36, bottom: 72 },
@@ -212,7 +213,7 @@ export function AccessDayCharts({ data }: { data: AccessDayCharts }) {
           },
         ],
       });
-      mount(refs.current[4], {
+      mount(slots[4], {
         tooltip: { trigger: "item" },
         grid: { left: 48, right: 16, top: 16, bottom: 32 },
         xAxis: { name: "Минуты", type: "value" },
@@ -234,7 +235,7 @@ export function AccessDayCharts({ data }: { data: AccessDayCharts }) {
           },
         ],
       });
-      mount(refs.current[5], {
+      mount(slots[5], {
         tooltip: { trigger: "axis" },
         grid: { left: 40, right: 12, top: 16, bottom: 32 },
         xAxis: {
@@ -300,8 +301,10 @@ export function AccessPersonCharts({ data }: { data: AccessPersonCharts }) {
   ]);
   const doors = pie(data.doors);
   const directions = pie(data.directions);
-  const refs = useCharts(
-    (echarts) => {
+  const refs = useRef<HTMLDivElement[]>([]);
+  useCharts(
+    refs,
+    (echarts, slots) => {
       const charts: Chart[] = [];
       const mount = (node: HTMLDivElement | undefined, option: object) => {
         if (!node) return;
@@ -314,7 +317,7 @@ export function AccessPersonCharts({ data }: { data: AccessPersonCharts }) {
         charts.push(chart);
       };
       if (time.length > 0) {
-        mount(refs.current[0], {
+        mount(slots[0], {
           tooltip: { trigger: "item" },
           series: [
             { type: "pie", radius: "68%", data: time, label: { fontSize: 13 } },
@@ -322,7 +325,7 @@ export function AccessPersonCharts({ data }: { data: AccessPersonCharts }) {
         });
       }
       if (doors.length > 0) {
-        mount(refs.current[1], {
+        mount(slots[1], {
           tooltip: { trigger: "item" },
           series: [
             {
@@ -335,7 +338,7 @@ export function AccessPersonCharts({ data }: { data: AccessPersonCharts }) {
         });
       }
       if (directions.length > 0) {
-        mount(refs.current[2], {
+        mount(slots[2], {
           tooltip: { trigger: "axis" },
           grid: { left: 40, right: 12, top: 16, bottom: 28 },
           xAxis: {
