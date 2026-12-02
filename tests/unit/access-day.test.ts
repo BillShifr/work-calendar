@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   accessStats,
+  analyzePassages,
+  compareAccessDays,
+  departmentAccessStats,
   filterAccessRows,
+  arrivalBuckets,
+  isFlicker,
   matchStaff,
   parseAccessDay,
   parsePassages,
   passageSpans,
+  presenceMinutes,
   sortAccessRows,
+  splitAccessRows,
+  staffWithoutDayRow,
 } from "@/domain/access-day";
 
 const dayPayload = {
@@ -94,5 +102,102 @@ describe("access day", () => {
     expect(passageSpans(passages)).toEqual([
       { start: 9 * 60 + 15, end: 18 * 60 + 11 },
     ]);
+  });
+
+  it("measures a closed span and keeps an open tail without a duration", () => {
+    const rows = matchStaff(parseAccessDay(dayPayload), [
+      {
+        userId: "u2",
+        fullName: "Петрова Анна",
+        departmentId: "hr",
+        departmentName: "Кадры",
+      },
+    ]);
+    expect(presenceMinutes(rows[1]!)).toBe(9 * 60);
+    expect(presenceMinutes(rows[0]!)).toBeNull();
+    expect(splitAccessRows(rows).queue.map((row) => row.personId)).toEqual([2]);
+    expect(splitAccessRows(rows).unmatched).toHaveLength(1);
+    const report = analyzePassages(
+      parsePassages({
+        rows: [
+          { at: "2026-11-16T08:00:00", direction: "in", door: "Турникет" },
+          { at: "2026-11-16T12:00:00", direction: "out", door: "Турникет" },
+          { at: "2026-11-16T13:00:00", direction: "in", door: "КПП" },
+        ],
+      }),
+    );
+    expect(report).toMatchObject({
+      insideMinutes: 4 * 60,
+      outsideMinutes: 60,
+      pairs: 1,
+      openTail: true,
+      unknown: 0,
+      firstDoor: "Турникет",
+      lastDoor: "КПП",
+    });
+  });
+
+  it("compares departments and yesterday without inventing a missing median", () => {
+    const staff = [
+      {
+        userId: "u2",
+        fullName: "Петрова Анна",
+        departmentId: "hr",
+        departmentName: "Кадры",
+      },
+      {
+        userId: "u3",
+        fullName: "Сидоров",
+        departmentId: "hr",
+        departmentName: "Кадры",
+      },
+    ];
+    const today = matchStaff(parseAccessDay(dayPayload), staff);
+    const [department] = departmentAccessStats(today, staff);
+    expect(department).toMatchObject({
+      departmentName: "Кадры",
+      staffCount: 2,
+      inSummary: 1,
+      onSite: 1,
+      openDays: 0,
+      closed: 1,
+      medianIn: 8 * 60,
+    });
+    expect(
+      staffWithoutDayRow(staff, today).map((person) => person.userId),
+    ).toEqual(["u3"]);
+    expect(
+      compareAccessDays(today, [
+        {
+          ...today[1]!,
+          missingOut: true,
+          firstIn: null,
+        },
+      ]).missingOutDelta,
+    ).toBe(0);
+    expect(
+      compareAccessDays(today, [{ ...today[1]!, firstIn: null }]).medianInDelta,
+    ).toBeNull();
+    expect(
+      arrivalBuckets([
+        { firstIn: "08:10:00" },
+        { firstIn: "08:40:00" },
+        { firstIn: null },
+      ]).find((bucket) => bucket.label === "08:00")?.count,
+    ).toBe(1);
+    expect(
+      arrivalBuckets([{ firstIn: "08:40:00" }]).find(
+        (bucket) => bucket.label === "08:30",
+      )?.count,
+    ).toBe(1);
+    expect(
+      isFlicker({
+        ...today[1]!,
+        ins: 4,
+        outs: 2,
+        firstIn: "08:00:00",
+        lastOut: "09:00:00",
+      }),
+    ).toBe(true);
   });
 });

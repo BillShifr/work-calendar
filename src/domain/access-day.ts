@@ -200,3 +200,242 @@ export function accessPosition(minutes: number) {
   const clamped = Math.min(ACCESS_DAY_END, Math.max(ACCESS_DAY_START, minutes));
   return ((clamped - ACCESS_DAY_START) / span) * 100;
 }
+
+export const FLICKER_MIN_EVENTS = 6;
+export const FLICKER_MAX_PRESENCE_MINUTES = 180;
+
+export function clockMinutes(value: string | null) {
+  if (!value) return null;
+  const [hours, minutes] = value.split(":").map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return null;
+  return hours * 60 + minutes;
+}
+
+export function presenceMinutes(row: {
+  firstIn: string | null;
+  lastOut: string | null;
+}) {
+  const start = clockMinutes(row.firstIn);
+  const end = clockMinutes(row.lastOut);
+  if (start === null || end === null || end < start) return null;
+  return end - start;
+}
+
+export function isClosedDay(row: AccessDayPerson) {
+  return (
+    row.firstIn !== null &&
+    row.lastOut !== null &&
+    !row.missingIn &&
+    !row.missingOut
+  );
+}
+
+export function isFlicker(row: AccessDayPerson) {
+  const presence = presenceMinutes(row);
+  return (
+    presence !== null &&
+    row.ins + row.outs >= FLICKER_MIN_EVENTS &&
+    presence <= FLICKER_MAX_PRESENCE_MINUTES
+  );
+}
+
+export function medianMinutes(values: number[]) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[middle] ?? null;
+  const left = sorted[middle - 1];
+  const right = sorted[middle];
+  if (left === undefined || right === undefined) return null;
+  return Math.round((left + right) / 2);
+}
+
+export function formatClock(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return `${String(hours).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
+}
+
+export function arrivalBuckets(
+  rows: Array<{ firstIn: string | null }>,
+  start = ACCESS_DAY_START,
+  end = ACCESS_DAY_END,
+  step = 30,
+) {
+  const buckets: Array<{ label: string; count: number }> = [];
+  for (let minutes = start; minutes < end; minutes += step) {
+    buckets.push({ label: formatClock(minutes), count: 0 });
+  }
+  for (const row of rows) {
+    const minutes = clockMinutes(row.firstIn);
+    if (minutes === null || minutes < start || minutes >= end) continue;
+    const index = Math.floor((minutes - start) / step);
+    const bucket = buckets[index];
+    if (bucket) bucket.count += 1;
+  }
+  return buckets;
+}
+
+export function formatDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} мин`;
+  if (rest === 0) return `${hours} ч`;
+  return `${hours} ч ${rest} мин`;
+}
+
+export function splitAccessRows(rows: AccessRow[]) {
+  return {
+    queue: rows.filter((row) => row.match === "unique"),
+    unmatched: rows.filter((row) => row.match !== "unique"),
+  };
+}
+
+export function staffWithoutDayRow(staff: StaffMatch[], rows: AccessRow[]) {
+  const seen = new Set(rows.map((row) => normalizePersonName(row.name)));
+  return staff.filter(
+    (person) => !seen.has(normalizePersonName(person.fullName)),
+  );
+}
+
+export type DepartmentAccessStat = {
+  departmentId: string;
+  departmentName: string;
+  staffCount: number;
+  inSummary: number;
+  onSite: number;
+  openDays: number;
+  closed: number;
+  medianIn: number | null;
+  medianOut: number | null;
+};
+
+export function departmentAccessStats(rows: AccessRow[], staff: StaffMatch[]) {
+  const staffByDepartment = new Map<string, { name: string; count: number }>();
+  for (const person of staff) {
+    const current = staffByDepartment.get(person.departmentId) ?? {
+      name: person.departmentName,
+      count: 0,
+    };
+    current.count += 1;
+    staffByDepartment.set(person.departmentId, current);
+  }
+  const grouped = new Map<string, AccessRow[]>();
+  for (const row of rows) {
+    if (row.match !== "unique" || !row.staff) continue;
+    const current = grouped.get(row.staff.departmentId) ?? [];
+    current.push(row);
+    grouped.set(row.staff.departmentId, current);
+  }
+  const stats: DepartmentAccessStat[] = [];
+  for (const departmentId of new Set([
+    ...staffByDepartment.keys(),
+    ...grouped.keys(),
+  ])) {
+    const people = grouped.get(departmentId) ?? [];
+    const known = staffByDepartment.get(departmentId);
+    const ins = people.flatMap((row) => {
+      const minutes = clockMinutes(row.firstIn);
+      return minutes === null ? [] : [minutes];
+    });
+    const outs = people.flatMap((row) => {
+      const minutes = clockMinutes(row.lastOut);
+      return minutes === null ? [] : [minutes];
+    });
+    stats.push({
+      departmentId,
+      departmentName: known?.name ?? people[0]?.staff?.departmentName ?? "",
+      staffCount: known?.count ?? 0,
+      inSummary: people.length,
+      onSite: people.filter((row) => row.firstIn !== null && !row.missingIn)
+        .length,
+      openDays: people.filter((row) => row.missingOut).length,
+      closed: people.filter((row) => isClosedDay(row)).length,
+      medianIn: medianMinutes(ins),
+      medianOut: medianMinutes(outs),
+    });
+  }
+  stats.sort(
+    (left, right) =>
+      right.openDays - left.openDays ||
+      left.departmentName.localeCompare(right.departmentName, "ru"),
+  );
+  return stats.filter((row) => row.staffCount > 0 || row.inSummary > 0);
+}
+
+export function compareAccessDays(today: AccessRow[], yesterday: AccessRow[]) {
+  const todayMedian = medianMinutes(
+    today.flatMap((row) => {
+      const minutes = clockMinutes(row.firstIn);
+      return minutes === null ? [] : [minutes];
+    }),
+  );
+  const yesterdayMedian = medianMinutes(
+    yesterday.flatMap((row) => {
+      const minutes = clockMinutes(row.firstIn);
+      return minutes === null ? [] : [minutes];
+    }),
+  );
+  return {
+    missingOutDelta:
+      today.filter((row) => row.missingOut).length -
+      yesterday.filter((row) => row.missingOut).length,
+    medianInDelta:
+      todayMedian === null || yesterdayMedian === null
+        ? null
+        : todayMedian - yesterdayMedian,
+  };
+}
+
+export type PassageReport = {
+  insideMinutes: number;
+  outsideMinutes: number | null;
+  pairs: number;
+  openTail: boolean;
+  unknown: number;
+  doors: Array<{ door: string; count: number }>;
+  firstDoor: string | null;
+  lastDoor: string | null;
+};
+
+export function analyzePassages(passages: AccessPassage[]): PassageReport {
+  const ordered = [...passages].sort(
+    (left, right) =>
+      left.minutes - right.minutes || left.at.localeCompare(right.at),
+  );
+  const spans = passageSpans(ordered);
+  const insideMinutes = spans.reduce(
+    (sum, span) => sum + (span.end - span.start),
+    0,
+  );
+  const firstIn = ordered.find((passage) => passage.direction === "in") ?? null;
+  const last = ordered.at(-1) ?? null;
+  let outsideMinutes: number | null = null;
+  if (firstIn && last) {
+    outsideMinutes = Math.max(
+      0,
+      last.minutes - firstIn.minutes - insideMinutes,
+    );
+  }
+  const doors = new Map<string, number>();
+  for (const passage of ordered) {
+    const door = passage.door || "Без двери";
+    doors.set(door, (doors.get(door) ?? 0) + 1);
+  }
+  return {
+    insideMinutes,
+    outsideMinutes,
+    pairs: spans.length,
+    openTail: last?.direction === "in",
+    unknown: ordered.filter((passage) => passage.direction === "unknown")
+      .length,
+    doors: [...doors.entries()]
+      .map(([door, count]) => ({ door, count }))
+      .sort(
+        (left, right) =>
+          right.count - left.count || left.door.localeCompare(right.door, "ru"),
+      ),
+    firstDoor: ordered[0]?.door || null,
+    lastDoor: last?.door || null,
+  };
+}
