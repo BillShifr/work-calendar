@@ -3,15 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   getAppNavGroups,
   isNavActive,
   isNavSectionActive,
 } from "./AppNavigation";
 import styles from "./AppHeader.module.css";
-
-const spring = { type: "spring" as const, stiffness: 420, damping: 34 };
 
 function initials(fullName: string) {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -36,7 +33,6 @@ export function AppHeader({
   canApprove: boolean;
 }) {
   const pathname = usePathname();
-  const reduceMotion = useReducedMotion();
   const groups = getAppNavGroups(isHr, canApprove);
   const activeGroup =
     groups.find((group) => isNavSectionActive(pathname, group)) ?? null;
@@ -58,73 +54,39 @@ export function AppHeader({
         </Link>
         <nav className={styles.nav} aria-label="Основная навигация">
           <div className={styles.deck}>
-            {groups.map((group, index) => {
+            {groups.map((group) => {
               const primaryActive = isNavActive(pathname, group.primary);
               const sectionActive = isNavSectionActive(pathname, group);
               return (
-                <motion.div
-                  className={styles.plateSlot}
+                <Link
                   key={group.id}
-                  style={{ zIndex: sectionActive ? 8 : index }}
-                  animate={
-                    reduceMotion
-                      ? { y: 0, scale: 1, rotateX: 0 }
-                      : {
-                          y: sectionActive ? -8 : 0,
-                          rotateX: sectionActive ? 0 : 8,
-                          scale: sectionActive ? 1.04 : 1,
-                        }
-                  }
-                  whileHover={
-                    reduceMotion ? undefined : { y: sectionActive ? -10 : -5 }
-                  }
-                  transition={spring}
+                  href={group.primary.href}
+                  aria-current={primaryActive ? "page" : undefined}
+                  className={styles.section}
+                  data-active={sectionActive}
                 >
-                  <Link
-                    href={group.primary.href}
-                    aria-current={primaryActive ? "page" : undefined}
-                    className={styles.plate}
-                    data-active={sectionActive}
-                  >
-                    {group.primary.label}
-                  </Link>
-                </motion.div>
+                  {group.primary.label}
+                </Link>
               );
             })}
           </div>
-          <AnimatePresence initial={false}>
-            {fanChildren.length > 0 ? (
-              <motion.div
-                key={activeGroup?.id}
-                className={styles.fan}
-                initial={false}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
-              >
-                {fanChildren.map((child, index) => {
-                  const active = isNavActive(pathname, child);
-                  return (
-                    <motion.div
-                      key={child.href}
-                      initial={
-                        reduceMotion ? false : { opacity: 0, rotate: -6, y: -8 }
-                      }
-                      animate={{ opacity: 1, rotate: 0, y: 0 }}
-                      transition={{ ...spring, delay: index * 0.05 }}
-                    >
-                      <Link
-                        href={child.href}
-                        aria-current={active ? "page" : undefined}
-                        className={styles.fanPlate}
-                      >
-                        {child.label}
-                      </Link>
-                    </motion.div>
-                  );
-                })}
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
+          {fanChildren.length > 0 ? (
+            <div className={styles.fan}>
+              {fanChildren.map((child) => {
+                const active = isNavActive(pathname, child);
+                return (
+                  <Link
+                    key={child.href}
+                    href={child.href}
+                    aria-current={active ? "page" : undefined}
+                    className={styles.child}
+                  >
+                    {child.label}
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null}
         </nav>
         <div className={styles.user}>
           <span className={styles.avatar} aria-hidden="true">
