@@ -1,5 +1,18 @@
+import { execSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+
+test.beforeEach(({}, testInfo) => {
+  if (testInfo.retry === 0) return;
+  execSync("npx tsx scripts/reset-e2e-fixtures.ts", { stdio: "inherit" });
+  execSync("npm run db:seed", {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      INITIAL_ADMIN_PASSWORD: "CI-only-password-2026!",
+    },
+  });
+});
 
 async function logout(page: Page) {
   await Promise.all([
@@ -554,6 +567,7 @@ test("employee and HR complete a bilateral vacation approval", async ({
   await expect(
     vacationHistory.getByText(
       "Устранение пересечения с отпуском дежурного специалиста",
+      { exact: true },
     ),
   ).toBeVisible();
 
