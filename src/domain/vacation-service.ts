@@ -1,11 +1,13 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
+  approvalEvents,
   auditEvents,
   revisions,
   vacationPeriods,
   vacationPlans,
 } from "@/db/schema";
+import { employeeMayRespondToHrProposalWithoutEntryWindow } from "./vacation-status-labels";
 import {
   assertVacationAllowance,
   periodsOverlap,
@@ -88,10 +90,6 @@ export async function saveVacationPlan(input: {
       throw new Error("PERIODS_OVERLAP");
   }
   return db.transaction(async (tx) => {
-    const [entryWindow] = await tx.execute<{ isOpen: boolean }>(
-      sql`SELECT is_open AS "isOpen" FROM entry_windows WHERE organization_id=${input.user.organizationId} AND kind='vacation' AND year=${input.year} AND month=0 FOR SHARE`,
-    );
-    if (!entryWindow?.isOpen) throw new Error("ENTRY_WINDOW_CLOSED");
     const rows = await tx.execute<{
       id: string;
       version: number;
@@ -102,6 +100,12 @@ export async function saveVacationPlan(input: {
     );
     const locked = rows[0];
     if (!locked) throw new Error("PLAN_NOT_FOUND");
+    if (!employeeMayRespondToHrProposalWithoutEntryWindow(locked.status)) {
+      const [entryWindow] = await tx.execute<{ isOpen: boolean }>(
+        sql`SELECT is_open AS "isOpen" FROM entry_windows WHERE organization_id=${input.user.organizationId} AND kind='vacation' AND year=${input.year} AND month=0 FOR SHARE`,
+      );
+      if (!entryWindow?.isOpen) throw new Error("ENTRY_WINDOW_CLOSED");
+    }
     if (locked.version !== input.version) throw new Error("VERSION_CONFLICT");
     assertVacationAllowance(input.periods, locked.allowanceDays);
     if (
@@ -158,6 +162,16 @@ export async function saveVacationPlan(input: {
       objectId: locked.id,
       metadata: { version: nextVersion },
     });
+    if (locked.status === "hr_proposed") {
+      await tx.insert(approvalEvents).values({
+        aggregateType: "vacation_plan",
+        aggregateId: locked.id,
+        fromStatus: "hr_proposed",
+        toStatus: "submitted",
+        actorId: input.user.id,
+        comment: "Сотрудник отправил встречный вариант",
+      });
+    }
     return {
       version: nextVersion,
       status: nextStatus,
