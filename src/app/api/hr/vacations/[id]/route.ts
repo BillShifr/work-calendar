@@ -48,7 +48,7 @@ async function resolveEmployeeBaseline(
   planStatus: (typeof hrEditableVacationStatuses)[number],
   before: VacationPeriodRow[],
 ) {
-  let baseline = employeeBaselineFromCurrentPeriods(
+  const baseline = employeeBaselineFromCurrentPeriods(
     before.map((period) => ({
       id: period.id,
       startsOn: period.startsOn,
