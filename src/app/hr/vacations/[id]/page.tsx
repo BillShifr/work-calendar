@@ -1,27 +1,18 @@
 import { and, desc, eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { ApprovalHistory } from "@/components/ApprovalHistory";
+import { PlanActivityLog } from "@/components/PlanActivityLog";
 import { VacationMatrix } from "@/components/VacationMatrix";
 import { db } from "@/db/client";
 import {
   approvalEvents,
+  revisions,
   users,
   vacationPeriods,
   vacationPlans,
 } from "@/db/schema";
+import { vacationStatusLabels } from "@/domain/vacation-status-labels";
 import { requireHr } from "@/lib/auth";
-
-const statusLabels: Record<string, string> = {
-  draft: "Черновик",
-  manager_review: "У руководителя",
-  submitted: "Требуется решение",
-  hr_proposed: "Ожидает сотрудника",
-  approved: "Утверждено",
-  rejected: "Отклонено",
-  withdrawn: "Отозвано",
-  reopened: "Открыто повторно",
-};
 
 export default async function HrVacationPage({
   params,
@@ -51,7 +42,7 @@ export default async function HrVacationPage({
     .limit(1);
   if (!plan) notFound();
   if (plan.status === "manager_review") notFound();
-  const [rows, history] = await Promise.all([
+  const [rows, history, revisionRows] = await Promise.all([
     db.select().from(vacationPeriods).where(eq(vacationPeriods.planId, id)),
     db
       .select({
@@ -71,7 +62,27 @@ export default async function HrVacationPage({
         ),
       )
       .orderBy(desc(approvalEvents.createdAt))
-      .limit(10),
+      .limit(30),
+    db
+      .select({
+        id: revisions.id,
+        version: revisions.version,
+        actorRole: revisions.actorRole,
+        reason: revisions.reason,
+        snapshot: revisions.snapshot,
+        createdAt: revisions.createdAt,
+        actorName: users.fullName,
+      })
+      .from(revisions)
+      .innerJoin(users, eq(users.id, revisions.actorId))
+      .where(
+        and(
+          eq(revisions.aggregateType, "vacation_plan"),
+          eq(revisions.aggregateId, id),
+        ),
+      )
+      .orderBy(desc(revisions.version))
+      .limit(30),
   ]);
   const periods = rows.map((period) => ({
     id: period.id,
@@ -89,14 +100,15 @@ export default async function HrVacationPage({
           <h1>{plan.fullName}</h1>
         </div>
         <span className="statusPill">
-          {statusLabels[plan.status] ?? plan.status}
+          {vacationStatusLabels[plan.status] ?? plan.status}
         </span>
       </header>
       <VacationMatrix initial={{ ...plan, periods }} mode="hr" />
-      <ApprovalHistory
+      <PlanActivityLog
         events={history}
-        statusLabels={statusLabels}
-        emptyLabel="Это первая кадровая проверка плана."
+        revisions={revisionRows}
+        statusLabels={vacationStatusLabels}
+        emptyLabel="По плану ещё не было смен статуса."
       />
     </AppShell>
   );

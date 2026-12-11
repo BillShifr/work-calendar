@@ -99,11 +99,16 @@ export async function POST(request: Request) {
         nextStatus = await vacationSubmitTarget(tx, actor);
       }
 
+      const skipEntryWindowForHrVacationConfirmation =
+        aggregate === "vacation_plan" &&
+        item.status === "hr_proposed" &&
+        nextStatus === "approved";
       if (
         isOwner &&
         ["submitted", "manager_review", "draft", "approved"].includes(
           nextStatus,
-        )
+        ) &&
+        !skipEntryWindowForHrVacationConfirmation
       ) {
         const kind = aggregate === "overtime_report" ? "overtime" : "vacation";
         const month =
@@ -175,6 +180,16 @@ export async function POST(request: Request) {
         objectId: id,
         metadata: { from: item.status, to: nextStatus },
       });
+      if (
+        aggregate === "vacation_plan" &&
+        item.status === "hr_proposed" &&
+        nextStatus === "approved"
+      ) {
+        await tx
+          .update(vacationPeriods)
+          .set({ source: "employee" })
+          .where(eq(vacationPeriods.planId, id));
+      }
       if (
         aggregate === "overtime_report" &&
         isHr &&

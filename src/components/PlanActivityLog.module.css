@@ -1,0 +1,128 @@
+.root {
+  margin-top: 20px;
+  padding: 0;
+  overflow: clip;
+}
+
+.cascade {
+  border: 0;
+}
+
+.rootSummary {
+  cursor: pointer;
+  list-style: none;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.rootSummary::-webkit-details-marker {
+  display: none;
+}
+
+.rootSummary strong {
+  display: block;
+  font-size: var(--text-lg, 1.125rem);
+}
+
+.rootMeta {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: 400;
+}
+
+.entries {
+  display: grid;
+  gap: 0;
+}
+
+.entry {
+  border-top: 1px solid var(--border);
+}
+
+.entrySummary {
+  display: grid;
+  grid-template-columns: 150px minmax(140px, 1fr) minmax(180px, 2fr);
+  gap: 10px 18px;
+  padding: 14px 24px;
+  cursor: pointer;
+  list-style: none;
+  align-items: center;
+}
+
+.entrySummary::-webkit-details-marker {
+  display: none;
+}
+
+.entrySummary time,
+.entrySummary span {
+  color: var(--text-muted);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.entryBody {
+  padding: 0 24px 18px 24px;
+}
+
+.entryBody blockquote {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-left: 3px solid #d7a747;
+  background: #fff7e5;
+  color: var(--text-muted);
+}
+
+.revisionReason {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.periods {
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-muted);
+}
+
+.periods summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.periods ul {
+  margin: 10px 0 0;
+  padding-left: 18px;
+}
+
+.periods li {
+  margin: 4px 0;
+}
+
+.hrTag {
+  margin-left: 8px;
+  color: var(--hr);
+  font-size: var(--text-sm, 0.875rem);
+  font-weight: 600;
+}
+
+.revisionMeta {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm, 0.875rem);
+}
+
+.empty {
+  margin: 0;
+  padding: 18px 24px 24px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .entrySummary {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

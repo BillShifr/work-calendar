@@ -236,6 +236,7 @@ export function VacationMatrix({
   const [flight, setFlight] = useState<FlightState>(null);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [hrEditing, setHrEditing] = useState(false);
+  const [hrReopenMode, setHrReopenMode] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLElement>(null);
   const detailRef = useRef<HTMLSpanElement>(null);
@@ -252,13 +253,16 @@ export function VacationMatrix({
     dragging: boolean;
   } | null>(null);
   const hrCanReview =
-    mode === "hr" && ["submitted", "reopened", "hr_proposed"].includes(status);
+    mode === "hr" &&
+    ["submitted", "reopened", "hr_proposed", "approved"].includes(status);
+  const hrCanReopen = mode === "hr" && status === "approved";
+  const employeeMayEditHrResponse = status === "hr_proposed" && editingResponse;
   const canEdit =
     (hrCanReview && hrEditing) ||
+    employeeMayEditHrResponse ||
     (mode === "employee" &&
       entryWindowOpen &&
-      (["draft", "reopened"].includes(status) ||
-        (status === "hr_proposed" && editingResponse)));
+      ["draft", "reopened"].includes(status));
   const occupancy = useMemo(() => occupancyByDate(periods), [periods]);
   const total = totalPeriodDays(periods);
   const excess = Math.max(0, total - allowanceDays);
@@ -550,8 +554,15 @@ export function VacationMatrix({
     }
     setEditingResponse(false);
     setHrEditing(false);
+    setHrReopenMode(false);
     setReason("");
-    setMessage("Сохранено");
+    if (mode === "hr") {
+      setMessage("Предложение отправлено сотруднику");
+    } else if (data.status === "submitted" && status === "hr_proposed") {
+      setMessage("Ваш вариант отправлен кадровой службе");
+    } else {
+      setMessage("Сохранено");
+    }
     if (mode === "hr") router.refresh();
     return true;
   }
@@ -631,6 +642,37 @@ export function VacationMatrix({
     );
   }
 
+  async function reopenPlan() {
+    if (!reason.trim()) {
+      setMessage("Укажите причину открытия плана.");
+      return;
+    }
+    setSaving(true);
+    setMessage("Открываем план…");
+    const response = await fetch("/api/workflow", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        aggregate: "vacation_plan",
+        id: planId,
+        to: "reopened",
+        comment: reason,
+      }),
+    });
+    const data = await response.json();
+    setSaving(false);
+    if (!response.ok) {
+      setMessage(data.error ?? "Не удалось открыть план");
+      return;
+    }
+    setStatus(data.status);
+    setVersion(data.version);
+    setHrReopenMode(false);
+    setReason("");
+    setMessage("План открыт для повторного заполнения сотрудником");
+    if (mode === "hr") router.refresh();
+  }
+
   async function approve() {
     setSaving(true);
     setMessage("Подтверждаем…");
@@ -676,6 +718,20 @@ export function VacationMatrix({
           Заполнение на {year} год закрыто кадровой службой
         </div>
       ) : null}
+      {mode === "employee" && status === "hr_proposed" && !editingResponse ? (
+        <div className={styles.proposalNotice} role="status">
+          Кадровая служба предложила изменить часть периодов. Фиолетовым
+          отмечены новые даты. Можно подтвердить как есть или нажать «Изменить
+          снова», скорректировать периоды и отправить свой вариант кадровику —
+          руководитель подразделения не нужен.
+        </div>
+      ) : null}
+      {mode === "employee" && status === "hr_proposed" && editingResponse ? (
+        <div className={styles.proposalNotice} role="status">
+          Редактируется ответ на предложение кадровика. Сохраните изменения и
+          отправьте свой вариант.
+        </div>
+      ) : null}
       {mode === "employee" &&
       entryWindowOpen &&
       ["manager_review", "submitted", "approved"].includes(status) ? (
@@ -685,6 +741,12 @@ export function VacationMatrix({
             : status === "submitted"
               ? "План у кадровой службы. Добор дней — через «Дополнить план»."
               : "Утверждённый план доступен только для просмотра"}
+        </div>
+      ) : null}
+      {mode === "hr" && status === "approved" && !hrEditing && !hrReopenMode ? (
+        <div className={styles.accessNotice} role="status">
+          План уже утверждён. Можно предложить другие даты сотруднику или
+          открыть план повторно для самостоятельного редактирования.
         </div>
       ) : null}
       {mode === "employee" && confirmSubmit ? (
@@ -756,15 +818,29 @@ export function VacationMatrix({
           >
             Отменить выбор
           </ActionButton>
-          {hrCanReview && !hrEditing && status !== "hr_proposed" && (
+          {hrCanReview &&
+            !hrEditing &&
+            !hrReopenMode &&
+            ["submitted", "reopened"].includes(status) && (
+              <ActionButton
+                disabled={saving || total > allowanceDays}
+                onClick={approve}
+              >
+                Утвердить без изменений
+              </ActionButton>
+            )}
+          {hrCanReopen && !hrEditing && !hrReopenMode && (
             <ActionButton
-              disabled={saving || total > allowanceDays}
-              onClick={approve}
+              disabled={saving}
+              onClick={() => {
+                setHrReopenMode(true);
+                setMessage("Укажите причину и подтвердите открытие плана.");
+              }}
             >
-              Утвердить без изменений
+              Открыть повторно
             </ActionButton>
           )}
-          {hrCanReview && !hrEditing && (
+          {hrCanReview && !hrEditing && !hrReopenMode && (
             <ActionButton
               variant="primary"
               icon={Pencil}
@@ -772,11 +848,34 @@ export function VacationMatrix({
               onClick={() => {
                 hrBaselineRef.current = periodsRef.current;
                 setHrEditing(true);
-                setMessage("Измените периоды и укажите причину.");
+                setMessage("Измените нужные периоды и укажите причину.");
               }}
             >
-              Изменить
+              {status === "approved" ? "Предложить другие даты" : "Изменить"}
             </ActionButton>
+          )}
+          {hrReopenMode && (
+            <>
+              <ActionButton
+                variant="quiet"
+                icon={X}
+                disabled={saving}
+                onClick={() => {
+                  setHrReopenMode(false);
+                  setReason("");
+                  setMessage("");
+                }}
+              >
+                Отмена
+              </ActionButton>
+              <ActionButton
+                variant="primary"
+                disabled={saving || !reason.trim()}
+                onClick={reopenPlan}
+              >
+                Подтвердить открытие
+              </ActionButton>
+            </>
           )}
           {hrCanReview && hrEditing && (
             <>
@@ -811,7 +910,9 @@ export function VacationMatrix({
             (["draft", "reopened"].includes(status) || editingResponse) && (
               <ActionButton
                 icon={Save}
-                disabled={saving || !entryWindowOpen}
+                disabled={
+                  saving || (!entryWindowOpen && !employeeMayEditHrResponse)
+                }
                 onClick={save}
               >
                 {editingResponse
@@ -854,7 +955,6 @@ export function VacationMatrix({
             !editingResponse && (
               <>
                 <ActionButton
-                  disabled={!entryWindowOpen}
                   onClick={() => {
                     setEditingResponse(true);
                     setMessage("Измените периоды и отправьте свой вариант.");
@@ -884,13 +984,17 @@ export function VacationMatrix({
         </div>
       ) : null}
 
-      {hrCanReview && hrEditing && (
+      {((hrCanReview && hrEditing) || hrReopenMode) && (
         <label className={styles.reason}>
-          Причина изменений
+          {hrReopenMode ? "Причина повторного открытия" : "Причина изменений"}
           <textarea
             value={reason}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="Укажите причину изменения"
+            placeholder={
+              hrReopenMode
+                ? "Почему план снова открыт для сотрудника"
+                : "Укажите причину изменения"
+            }
           />
         </label>
       )}
