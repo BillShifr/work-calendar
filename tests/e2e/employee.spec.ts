@@ -536,17 +536,25 @@ test("employee and HR complete a bilateral vacation approval", async ({
     .getByLabel("Причина изменений")
     .fill("Устранение пересечения с отпуском дежурного специалиста");
   await page.getByRole("button", { name: "Предложить изменения" }).click();
-  await expect(page.getByText("Сохранено", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Предложение кадровика — нужен ответ"),
+  ).toBeVisible();
   const vacationHistory = page
     .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "История решений" }) });
+    .filter({ hasText: "Журнал плана" });
+  await vacationHistory.getByText("Журнал плана").click();
+  await expect(
+    vacationHistory.getByText(
+      "На проверке у кадровика → Предложение кадровика — нужен ответ",
+    ),
+  ).toBeVisible();
+  await vacationHistory
+    .getByText("На проверке у кадровика → Предложение кадровика — нужен ответ")
+    .click();
   await expect(
     vacationHistory.getByText(
       "Устранение пересечения с отпуском дежурного специалиста",
     ),
-  ).toBeVisible();
-  await expect(
-    vacationHistory.getByText("Требуется решение → Ожидает сотрудника"),
   ).toBeVisible();
 
   await logout(page);
