@@ -537,7 +537,7 @@ test("employee and HR complete a bilateral vacation approval", async ({
     .fill("Устранение пересечения с отпуском дежурного специалиста");
   await page.getByRole("button", { name: "Предложить изменения" }).click();
   await expect(
-    page.getByText("Предложение кадровика — нужен ответ"),
+    page.getByText("Предложение кадровика — нужен ответ", { exact: true }),
   ).toBeVisible();
   const vacationHistory = page
     .locator("section")
