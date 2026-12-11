@@ -40,13 +40,7 @@ function formatRange(startsOn: string, endsOn: string) {
 
 function periodsFromSnapshot(snapshot: unknown) {
   if (!snapshot || typeof snapshot !== "object") return [];
-  const typed = snapshot as VacationRevisionSnapshot & {
-    periods?: Array<{
-      startsOn: string;
-      endsOn: string;
-      source?: string;
-    }>;
-  };
+  const typed = snapshot as VacationRevisionSnapshot;
   if (!Array.isArray(typed.periods)) return [];
   return typed.periods.map((period) => ({
     range: formatRange(period.startsOn, period.endsOn),

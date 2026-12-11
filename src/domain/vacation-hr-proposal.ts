@@ -47,7 +47,7 @@ export function employeeBaselineFromCurrentPeriods(
 }
 
 export type VacationRevisionSnapshot = {
-  periods?: VacationPeriodDraft[];
+  periods?: Array<VacationPeriodDraft & { source?: string }>;
   employeePeriods?: VacationPeriodDraft[];
 };
 
